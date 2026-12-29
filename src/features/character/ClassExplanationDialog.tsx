@@ -32,7 +32,7 @@ const Section: React.FC<{
   mapping: ClassMappingView | null;
 }> = ({ heading, className, lines, mapping }) => (
   <section aria-label={heading} className="space-y-2">
-    <h3 className="flex items-center gap-2 font-pixel text-xs text-rpg-gold uppercase tracking-wider">
+    <h3 className="flex items-center gap-2 font-pixel text-xs text-rpg-gold tracking-wider">
       <span>{heading}</span>
       {className && (
         <>

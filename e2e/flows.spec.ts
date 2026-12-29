@@ -58,6 +58,9 @@ test.describe("GitHub RPG E2E Flows", () => {
     await page.goto("/veteran-dev");
     await page.getByRole("tab", { name: /Conquistas/i }).click();
     await expect(page.getByText(/\/ 54/)).toBeVisible();
+    // The tab opens on the highlights, where a locked secret never appears; the full catalog is one click away.
+    await expect(page.getByRole("button", { name: /\?\?\?/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Ver todas as 54 conquistas" }).click();
     const unknown = page.getByRole("button", { name: /\?\?\?/ }).first();
     await unknown.click();
     const dialog = page.getByRole("dialog", { name: "???" });
@@ -439,6 +442,7 @@ test.describe("GitHub RPG E2E Flows", () => {
   test("Flow 11: Visible progression shows have, goal and remaining", async ({ page }) => {
     await page.goto("/popular-dev");
     await page.getByRole("tab", { name: /Conquistas/i }).click();
+    await page.getByRole("button", { name: /^Ver todas as \d+ conquistas$/ }).click();
 
     const farol = page.getByRole("button", { name: /Farol dos Reinos/i });
     await expect(farol).toContainText("437 / 1.000 estrelas");
@@ -453,6 +457,7 @@ test.describe("GitHub RPG E2E Flows", () => {
   test("Flow 12: Partial data never claims what is missing", async ({ page }) => {
     await page.goto("/veteran-dev");
     await page.getByRole("tab", { name: /Conquistas/i }).click();
+    await page.getByRole("button", { name: /^Ver todas as \d+ conquistas$/ }).click();
 
     const eternal = page.getByRole("button", { name: /Forjador Incansável/i });
     await expect(eternal).toContainText("Pelo menos 6.840 commits encontrados");
@@ -497,9 +502,9 @@ test.describe("GitHub RPG E2E Flows", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Crônica da Jornada" })).toBeVisible();
     await expect(page.getByText("Tempo de jornada")).toBeVisible();
 
-    // Narrative order of the Ficha: next milestones, the Chronicle, then the technical attributes.
+    // Narrative order of the Ficha: the attributes (hero header), next milestones, then the Chronicle.
     const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-    const order = [/Próximos Marcos/i, /Crônica da Jornada/i, /Atributos T.cnicos/i].map((name) =>
+    const order = [/Atributos T.cnicos/i, /Próximos Marcos/i, /Crônica da Jornada/i].map((name) =>
       headings.findIndex((heading) => name.test(heading))
     );
     expect(order.every((index) => index >= 0)).toBe(true);

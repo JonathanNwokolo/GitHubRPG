@@ -75,12 +75,12 @@ export function DuelBuilder({ initialHeroA = "", compact = false }: DuelBuilderP
           </div>
 
           <div className="inline-flex items-center gap-2 border border-amber-500/40 bg-amber-950/40 px-3 py-1 mb-2.5">
-            <span className="font-pixel text-[10px] uppercase tracking-widest text-amber-300">
-              {isPt ? "ALTAR DE CONVOCAÇÃO" : "SUMMONING ALTAR"}
+            <span className="font-pixel text-[10px] tracking-widest text-amber-300">
+              {isPt ? "Altar de convocação" : "Summoning altar"}
             </span>
           </div>
 
-          <h1 className="font-pixel text-xl sm:text-3xl uppercase leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+          <h1 className="font-pixel text-xl sm:text-3xl leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
             {t.title}
           </h1>
 
@@ -113,9 +113,9 @@ export function DuelBuilder({ initialHeroA = "", compact = false }: DuelBuilderP
 
             {/* Dais Header */}
             <div className="mb-4 flex items-center justify-between border-b border-amber-900/40 pb-2">
-              <span className="flex items-center gap-1.5 font-pixel text-[10px] sm:text-[11px] uppercase tracking-wider text-amber-300">
+              <span className="flex items-center gap-1.5 font-pixel text-[10px] sm:text-[11px] tracking-wider text-amber-300">
                 <RpgSword className="h-3.5 w-3.5 text-amber-400" />
-                {isPt ? "CAMPEÃO I" : "CHAMPION I"}
+                {isPt ? "Campeão I" : "Champion I"}
               </span>
               <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
                 {isPt ? "Desafiante" : "Challenger"}
@@ -137,7 +137,7 @@ export function DuelBuilder({ initialHeroA = "", compact = false }: DuelBuilderP
           {/* Central VS Medallion */}
           <div className="flex flex-col items-center justify-center py-1 sm:py-0">
             <DuelVsBadge size="md" ariaLabel={t.versus} showWings={true} />
-            <span className="mt-2 font-pixel text-[9px] uppercase tracking-widest text-rpg-crimson" aria-hidden="true">
+            <span className="mt-2 font-pixel text-[9px] tracking-widest text-rpg-crimson" aria-hidden="true">
               {t.versus}
             </span>
           </div>
@@ -160,9 +160,9 @@ export function DuelBuilder({ initialHeroA = "", compact = false }: DuelBuilderP
 
             {/* Dais Header */}
             <div className="mb-4 flex items-center justify-between border-b border-amber-900/40 pb-2">
-              <span className="flex items-center gap-1.5 font-pixel text-[10px] sm:text-[11px] uppercase tracking-wider text-amber-300">
+              <span className="flex items-center gap-1.5 font-pixel text-[10px] sm:text-[11px] tracking-wider text-amber-300">
                 <RpgShield className="h-3.5 w-3.5 text-amber-400" />
-                {isPt ? "CAMPEÃO II" : "CHAMPION II"}
+                {isPt ? "Campeão II" : "Champion II"}
               </span>
               <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
                 {isPt ? "Oponente" : "Opponent"}

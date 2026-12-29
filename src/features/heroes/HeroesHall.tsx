@@ -67,7 +67,7 @@ export function HeroesHall() {
           <RPGSectionOrnament />
           <h2
             id="heroes-hall-title"
-            className="mt-1 font-pixel text-xl uppercase tracking-wider text-amber-200 [text-shadow:0_2px_0_#3a2410,0_0_24px_rgba(240,164,58,0.25)] sm:text-3xl"
+            className="mt-1 font-pixel text-xl tracking-wider text-amber-200 [text-shadow:0_2px_0_#3a2410,0_0_24px_rgba(240,164,58,0.25)] sm:text-3xl"
           >
             {t.title}
           </h2>

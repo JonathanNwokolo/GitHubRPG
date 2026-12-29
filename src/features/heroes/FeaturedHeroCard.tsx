@@ -32,7 +32,7 @@ export function FeaturedHeroCard({ hero }: { hero: HeroSummary }) {
       <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between sm:px-8">
         <div className="inline-flex items-center gap-2 border border-amber-500/50 bg-amber-950/50 px-3 py-1">
           <RpgCrown className="h-4 w-4 shrink-0 text-amber-400" />
-          <span className="font-pixel text-[10px] uppercase tracking-widest text-amber-300 sm:text-[11px]">
+          <span className="font-pixel text-[10px] tracking-widest text-amber-300 sm:text-[11px]">
             {t.featured}
           </span>
         </div>

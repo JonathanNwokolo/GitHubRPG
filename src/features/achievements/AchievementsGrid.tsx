@@ -10,7 +10,8 @@ import {
   RpgLock,
   RpgShare,
 } from "@/design-system";
-import { ProfileSectionHeader } from "@/features/profile-ui";
+import { ProfileActionButton, ProfileSectionHeader } from "@/features/profile-ui";
+import { selectAchievementHighlights } from "./achievementHighlights";
 import { fill } from "@/lib/format";
 import { ProgressDetail } from "@/features/progress/ProgressDetail";
 import { useUiStore } from "@/stores/useUiStore";
@@ -28,10 +29,16 @@ export const AchievementsGrid: React.FC<AchievementsGridProps> = ({ achievements
   const t = getTranslation(language);
 
   const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
+  const [isExpanded, setIsExpanded] = useState(false);
   const [selected, setSelected] = useState<AchievementProgress | null>(null);
 
   const filtered =
     rarityFilter === "all" ? achievements : achievements.filter((a) => a.rarity === rarityFilter);
+  // Without a filter the tab opens on the highlights; the full catalog is one click away.
+  const highlights = selectAchievementHighlights(achievements, (item) => item.progressPercent);
+  const hasMore = rarityFilter === "all" && highlights.length > 0 && highlights.length < achievements.length;
+  const showsHighlights = hasMore && !isExpanded;
+  const visible = showsHighlights ? highlights : filtered;
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
   const filters: Array<{ key: Rarity | "all"; label: string }> = [
@@ -68,8 +75,10 @@ export const AchievementsGrid: React.FC<AchievementsGridProps> = ({ achievements
         </div>
       </div>
 
+      {showsHighlights && <p className="pf-muted font-sans text-xs sm:text-sm">{t.achievements.highlightsHint}</p>}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filtered.map((canonicalAchievement) => {
+        {visible.map((canonicalAchievement) => {
           const achievement = localizeAchievement(canonicalAchievement, language);
           return (
           <div key={achievement.id} className="relative group flex">
@@ -135,6 +144,18 @@ export const AchievementsGrid: React.FC<AchievementsGridProps> = ({ achievements
           );
         })}
       </div>
+
+      {hasMore && (
+        <div className="space-y-3 text-center">
+          <ProfileActionButton
+            variant="secondary"
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((current) => !current)}
+          >
+            {isExpanded ? t.achievements.showHighlights : fill(t.achievements.showAll, { n: achievements.length })}
+          </ProfileActionButton>
+        </div>
+      )}
 
       <Dialog
         isOpen={!!selected}

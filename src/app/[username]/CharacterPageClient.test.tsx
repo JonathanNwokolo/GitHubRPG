@@ -250,6 +250,8 @@ describe("CharacterPageClient: V2 product presentation", () => {
     renderV2Page();
     fireEvent.click(screen.getByRole("tab", { name: /Conquistas/i }));
     expect(screen.getByText(/\/ 54/)).toBeInTheDocument();
+    expect(screen.queryByText("???")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todas as 54 conquistas" }));
     expect(screen.getAllByText("???").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("tab", { name: /Títulos/i }));

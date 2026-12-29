@@ -1,6 +1,5 @@
 export { ProfileActionButton } from "./ProfileActionButton";
 export type { ProfileActionVariant } from "./ProfileActionButton";
-export { ProfileAttributeRail } from "./ProfileAttributeRail";
 export { ProfileDivider } from "./ProfileDivider";
 export { ProfileHeroPanel } from "./ProfileHeroPanel";
 export { ProfileMeter } from "./ProfileMeter";

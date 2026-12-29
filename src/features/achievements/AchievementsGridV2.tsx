@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import { Button, Dialog, RpgIconFrame, RpgLock, RpgShare, RpgUnlock } from "@/design-system";
 import type { PublicAchievementV2Localized } from "@/game-v2/publicProjection";
 import type { AchievementProgress } from "@/game/types";
-import { ProfileSectionHeader } from "@/features/profile-ui";
+import { ProfileActionButton, ProfileSectionHeader } from "@/features/profile-ui";
+import { selectAchievementHighlights } from "./achievementHighlights";
 import { ProgressDetail } from "@/features/progress/ProgressDetail";
 import { getTranslation } from "@/i18n";
+import { fill } from "@/lib/format";
 import { useUiStore } from "@/stores/useUiStore";
 
 const badge = { common: "common", rare: "rare", epic: "epic", legendary: "legendary", mythic: "arcane" } as const;
@@ -20,9 +22,15 @@ export function AchievementsGridV2({ achievements, legacyAchievements, onShareAc
   const t = getTranslation(language);
   const text = language === "pt-BR" ? "pt" : "en";
   const [filter, setFilter] = useState<PublicAchievementV2Localized["rarity"] | "all">("all");
+  const [isExpanded, setIsExpanded] = useState(false);
   const [selected, setSelected] = useState<PublicAchievementV2Localized | null>(null);
   const filtered = filter === "all" ? achievements : achievements.filter((item) => item.rarity === filter);
   const legacyById = new Map(legacyAchievements.map((achievement) => [achievement.id, achievement]));
+  // Without a filter the tab opens on the highlights; the full catalog is one click away.
+  const highlights = selectAchievementHighlights(achievements, (item) => legacyById.get(item.id)?.progressPercent);
+  const hasMore = filter === "all" && highlights.length > 0 && highlights.length < achievements.length;
+  const showsHighlights = hasMore && !isExpanded;
+  const visible = showsHighlights ? highlights : filtered;
   const selectedLegacy = selected?.origin === "v1" ? legacyById.get(selected.id) : undefined;
 
   return (
@@ -47,8 +55,10 @@ export function AchievementsGridV2({ achievements, legacyAchievements, onShareAc
         </div>
       </div>
 
+      {showsHighlights && <p className="pf-muted font-sans text-xs sm:text-sm">{t.achievements.highlightsHint}</p>}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((achievement) => (
+        {visible.map((achievement) => (
           <div key={achievement.id} className="group relative flex">
             <button
               type="button"
@@ -116,6 +126,18 @@ export function AchievementsGridV2({ achievements, legacyAchievements, onShareAc
           </div>
         ))}
       </div>
+
+      {hasMore && (
+        <div className="space-y-3 text-center">
+          <ProfileActionButton
+            variant="secondary"
+            aria-expanded={isExpanded}
+            onClick={() => setIsExpanded((current) => !current)}
+          >
+            {isExpanded ? t.achievements.showHighlights : fill(t.achievements.showAll, { n: achievements.length })}
+          </ProfileActionButton>
+        </div>
+      )}
 
       <Dialog
         isOpen={!!selected}

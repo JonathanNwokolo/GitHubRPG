@@ -36,13 +36,13 @@ export function DuelEmptyArena({ onSummonClick }: DuelEmptyArenaProps) {
       {/* Arena status badge */}
       <div className="inline-flex items-center gap-2 border border-amber-500/40 bg-amber-950/40 px-3.5 py-1 mb-3">
         <RpgCastle className="h-3.5 w-3.5 text-amber-400" />
-        <span className="font-pixel text-[10px] uppercase tracking-widest text-amber-300">
-          {isPt ? "ARENA DE CONFRONTO" : "CONFRONTATION ARENA"}
+        <span className="font-pixel text-[10px] tracking-widest text-amber-300">
+          {isPt ? "Arena de confronto" : "Confrontation arena"}
         </span>
       </div>
 
       {/* Main heading */}
-      <h2 className="font-pixel text-lg sm:text-2xl uppercase leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+      <h2 className="font-pixel text-lg sm:text-2xl leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
         {isPt ? "A Arena Aguarda Combatentes" : "The Arena Awaits Champions"}
       </h2>
 

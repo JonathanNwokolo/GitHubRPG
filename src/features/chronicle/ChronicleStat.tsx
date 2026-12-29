@@ -13,7 +13,7 @@ const SUMMARY_ICON: Record<SummaryItemView["id"], React.ReactNode> = {
 export const ChronicleStat: React.FC<{ item: SummaryItemView }> = ({ item }) => (
   <li className="flex min-w-0 flex-col items-center gap-1 text-center lg:border-l lg:border-amber-900/40 lg:first:border-l-0">
     <span aria-hidden="true">{SUMMARY_ICON[item.id]}</span>
-    <p className="break-words font-pixel text-xs uppercase leading-snug text-amber-300 sm:text-sm">{item.value}</p>
+    <p className="break-words font-pixel text-xs leading-snug text-amber-300 sm:text-sm">{item.value}</p>
     <p className="pf-muted font-sans text-xs leading-tight">{item.label}</p>
   </li>
 );

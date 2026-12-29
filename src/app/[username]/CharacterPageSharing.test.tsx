@@ -303,6 +303,7 @@ describe("Share an achievement", () => {
   it("offers the action only on UNLOCKED achievements", () => {
     renderPage();
     openAchievements();
+    fireEvent.click(screen.getByRole("button", { name: /^Ver todas as \d+ conquistas$/ }));
 
     expect(unlocked.length).toBeGreaterThan(0);
     expect(locked.length).toBeGreaterThan(0);
