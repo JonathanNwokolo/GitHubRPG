@@ -52,6 +52,7 @@ Stage 3 rate-budget and shared-discovery changes are introduced by the release d
 
 ## Cache
 
+- Base profile cache: L1 per process plus Vercel Runtime Cache, fresh for 15 minutes; a copy up to 24 hours older is served only during a quota denial.
 - L1 final-character cache: bounded in-memory cache per process, fresh for 1 hour and stale-servable for another 23 hours.
 - L2 final-character cache: Vercel Runtime Cache, shared across instances through the same 1-hour fresh plus 23-hour stale policy. An L2 hit hydrates L1.
 - Evidence cache: L1 only, fresh for 6 hours with an 18-hour stale window. Stale evidence triggers recollection; evidence is not written to L2 because measured payloads can exceed the provider's 2 MB item limit.

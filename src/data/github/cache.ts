@@ -18,9 +18,10 @@ export class TtlCache<V> {
     return entry.value;
   }
 
-  set(key: string, value: V): void {
+  /** `ttlMs` shortens the default for a value that was already partly aged elsewhere. */
+  set(key: string, value: V, ttlMs: number = this.ttlMs): void {
     this.entries.delete(key); // re-insert at the end so insertion order == age
-    this.entries.set(key, { value, expiresAt: this.nowMs() + this.ttlMs });
+    this.entries.set(key, { value, expiresAt: this.nowMs() + ttlMs });
     while (this.entries.size > this.maxEntries) {
       const oldest = this.entries.keys().next();
       if (oldest.done) break;

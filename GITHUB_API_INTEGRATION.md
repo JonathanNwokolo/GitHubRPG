@@ -200,7 +200,7 @@ Uma falha de requisição (timeout, rate limit, erro GraphQL, resposta fora do f
 - **Deduplicação**: requisições simultâneas ao mesmo username compartilham **uma** busca externa (as outras aguardam a mesma promessa; se falhar, todas recebem o mesmo erro e a próxima tenta de novo).
 - **Cache HTTP**: a rota responde `Cache-Control: public, s-maxage=900, stale-while-revalidate=300` em sucesso (CDN/proxy compartilhado) e `no-store` em erro.
 - **Timeout**: 10 s por requisição externa (`AbortController`, inclui a leitura do corpo). Estouro → `GitHubTimeoutError`, sem retry.
-- **Sem Redis, sem banco**. O cache é por instância: em serverless cada instância tem o seu. É suficiente para esta etapa; veja "Próximos passos".
+- **Cache compartilhado (Vercel)**: o perfil base também vai para o Runtime Cache, com os mesmos 15 min, e uma instância nova o reaproveita sem consultar o GitHub. Depois disso a cópia fica por mais 24 h e só é servida quando a cota (do GitHub ou a proteção do projeto) recusa a atualização, sempre com o `fetchedAt` original. Outros erros não são escondidos. Fora da Vercel, ou se esse cache falhar, vale só o cache por instância. Sem Redis, sem banco.
 
 ## Paginação e concorrência
 
@@ -336,6 +336,6 @@ As requests de contribuições já retornam, por ano civil, commits, PRs, review
 ## Próximos passos (para produção pública)
 
 1. ~~Linguagens via GraphQL~~ **feito** (veja "Language collection optimization").
-2. **Cache compartilhado** (ex.: Redis/KV) para que todas as instâncias dividam o resultado.
+2. ~~Cache compartilhado~~ **feito** com o Runtime Cache da Vercel (veja "Cache, deduplicação e timeout").
 3. **GitHub App** no lugar do PAT: token de instalação com limites maiores e sem ligação a uma conta pessoal. Migração: trocar apenas a obtenção do token. `GitHubHttpClient` recebe `token` por construtor; um GitHub App passaria a gerar o *installation token* (JWT assinado com a chave privada → `POST /app/installations/{id}/access_tokens`, válido por 1 h) e renová-lo antes de expirar. O restante da camada (queries, cobertura, cache, erros) não muda.
 4. Verificação ao vivo dos itens listados em "Limitações" e ajuste de cobertura se necessário.

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { getCache } from "@vercel/functions";
-import type { GitHubRequestProtectionContext } from "../contracts";
+import { ProfileNotFoundError, type GitHubRequestProtectionContext } from "../contracts";
 import { GitHubRateLimitError, ProjectBudgetDeniedError, type RateLimitKind } from "./errors";
 import type { RateLimitSnapshot, RequestKind } from "./httpClient";
 import { emitV2Telemetry } from "@/game-v2/telemetry";
@@ -11,8 +11,15 @@ export const CLIENT_RATE_MAX_UNIQUE_COLD_USERNAMES = 30;
 export const CLIENT_RATE_MAX_COLD_WORK = 120;
 export const PROJECT_RATE_RESERVE: Readonly<Record<RequestKind, number>> = { rest: 100, graphql: 100 };
 export const PROJECT_RATE_RESERVE_FRACTION = 0.2;
+/** V2 enrichment stops earlier than the base sheet, so what is left of the quota keeps basic sheets working. */
+export const ENRICHMENT_RATE_RESERVE = 1_000;
+/** A probe that never reported back (killed invocation, work served from cache) stops blocking after this long. */
+export const HALF_OPEN_PROBE_TIMEOUT_MS = 60_000;
 // Version the key whenever circuit interpretation changes so a bad provisional state cannot outlive its code.
 const PROJECT_CIRCUIT_KEY = `github-api-v3:${getVercelEnvironment()}`;
+
+/** "base" = the V1 sheet every visitor needs; "enrichment" = the optional V2 analysis. */
+export type ColdWorkKind = "base" | "enrichment";
 
 interface SharedBudgetStore {
   get(key: string): Promise<unknown | null>;
@@ -109,6 +116,8 @@ export class GitHubProjectProtection {
   private readonly clients = new Map<string, ClientWindow>();
   private localCircuit: CircuitState | null = null;
   private halfOpenProbe = false;
+  private halfOpenProbeStartedAt = 0;
+  private readonly latestSnapshots: Partial<Record<RequestKind, RateLimitSnapshot>> = {};
 
   constructor(options: GitHubProjectProtectionOptions = {}) {
     this.store = options.store === undefined
@@ -121,8 +130,9 @@ export class GitHubProjectProtection {
     this.reserve = options.reserve ?? PROJECT_RATE_RESERVE;
   }
 
-  async beforeColdWork(username: string, context?: GitHubRequestProtectionContext): Promise<void> {
+  async beforeColdWork(username: string, context?: GitHubRequestProtectionContext, work: ColdWorkKind = "base"): Promise<void> {
     this.enforceClient(username, context);
+    if (work === "enrichment") this.enforceEnrichmentReserve(context);
     const circuit = await this.readCircuit();
     const now = this.now();
     if (!circuit) return;
@@ -131,11 +141,12 @@ export class GitHubProjectProtection {
       emitV2Telemetry({ event: "project_budget_denied", ...telemetryContext(context), reason: circuit.reason, retry_after_seconds: retryAfter, remaining: circuit.remaining });
       throw new ProjectBudgetDeniedError(circuit.reason, retryAfter);
     }
-    if (this.halfOpenProbe) {
+    if (this.halfOpenProbe && now - this.halfOpenProbeStartedAt < HALF_OPEN_PROBE_TIMEOUT_MS) {
       emitV2Telemetry({ event: "project_budget_denied", ...telemetryContext(context), reason: "half_open_probe_active", retry_after_seconds: 5 });
       throw new ProjectBudgetDeniedError("github_rate_limit", 5);
     }
     this.halfOpenProbe = true;
+    this.halfOpenProbeStartedAt = now;
     emitV2Telemetry({ event: "circuit_half_open", ...telemetryContext(context), reason: circuit.reason });
   }
 
@@ -147,7 +158,17 @@ export class GitHubProjectProtection {
     emitV2Telemetry({ event: "circuit_recovered", ...telemetryContext(context) });
   }
 
-  async observeProbeFailure(context?: GitHubRequestProtectionContext): Promise<void> {
+  /** The one place that decides what a failed cold work says about GitHub's health. */
+  async observeFailure(error: unknown, context?: GitHubRequestProtectionContext): Promise<void> {
+    // Our own refusal sent nothing to GitHub: it must not decide the probe another visitor is running.
+    if (error instanceof ProjectBudgetDeniedError) return;
+    if (error instanceof GitHubRateLimitError) return this.observeRateLimit(error, context);
+    // A 404 is a normal answer: GitHub is serving us again.
+    if (error instanceof ProfileNotFoundError) return this.observeSuccess(context);
+    return this.observeProbeFailure(context);
+  }
+
+  private async observeProbeFailure(context?: GitHubRequestProtectionContext): Promise<void> {
     if (!this.halfOpenProbe) return;
     const previous = this.localCircuit;
     this.halfOpenProbe = false;
@@ -156,9 +177,8 @@ export class GitHubProjectProtection {
 
   async observeSnapshot(kind: RequestKind, snapshot: RateLimitSnapshot, context?: GitHubRequestProtectionContext): Promise<void> {
     if (snapshot.remaining === null) return;
-    const criticalReserve = snapshot.limit && snapshot.limit > 0
-      ? Math.max(1, Math.min(this.reserve[kind], Math.floor(snapshot.limit * PROJECT_RATE_RESERVE_FRACTION)))
-      : this.reserve[kind];
+    this.latestSnapshots[kind] = snapshot;
+    const criticalReserve = this.scaledReserve(this.reserve[kind], snapshot.limit) ?? this.reserve[kind];
     if (snapshot.remaining > criticalReserve) {
       if (this.localCircuit?.reason === "github_budget" && this.localCircuit.limitKind === kind && this.localCircuit.retryAt > this.now()) {
         this.localCircuit = null;
@@ -179,6 +199,25 @@ export class GitHubProjectProtection {
     const retryAt = error.resetAt?.getTime() ?? this.now() + 60_000;
     emitV2Telemetry({ event: error.limitKind === "secondary" ? "github_secondary_rate_limited" : "github_primary_rate_limited", ...telemetryContext(context), remaining: error.remaining, reset_at: error.resetAt?.toISOString() ?? null });
     await this.open("github_rate_limit", error.limitKind, retryAt, error.remaining, context);
+  }
+
+  /** A reserve never takes more than a fixed share of a small quota (anonymous REST has only 60). */
+  private scaledReserve(reserve: number, limit: number | null): number | null {
+    return limit && limit > 0 ? Math.max(1, Math.min(reserve, Math.floor(limit * PROJECT_RATE_RESERVE_FRACTION))) : null;
+  }
+
+  private enforceEnrichmentReserve(context?: GitHubRequestProtectionContext): void {
+    const now = this.now();
+    for (const kind of ["rest", "graphql"] as const) {
+      const snapshot = this.latestSnapshots[kind];
+      const resetAt = snapshot?.resetAt?.getTime();
+      if (!snapshot || snapshot.remaining === null || !resetAt || resetAt <= now) continue;
+      const reserve = this.scaledReserve(ENRICHMENT_RATE_RESERVE, snapshot.limit);
+      if (reserve === null || snapshot.remaining > reserve) continue;
+      const retryAfter = secondsUntil(resetAt, now);
+      emitV2Telemetry({ event: "project_budget_denied", ...telemetryContext(context), reason: "enrichment_reserve", resource: kind, retry_after_seconds: retryAfter, remaining: snapshot.remaining });
+      throw new ProjectBudgetDeniedError("github_budget", retryAfter);
+    }
   }
 
   private enforceClient(username: string, context?: GitHubRequestProtectionContext): void {
