@@ -40,14 +40,14 @@ function renderPage(withFlame: boolean, savedCopyAgeMinutes?: number) {
 }
 
 describe("CharacterPageClient: Chama da Atividade", () => {
-  it("sits right below the Chronicle and above the technical attributes, on the sheet tab", () => {
+  it("sits right below the Chronicle, after the technical attributes of the hero header, on the sheet tab", () => {
     renderPage(true);
     const chronicle = document.getElementById("chronicle")!;
     const flame = screen.getByRole("region", { name: "Chama da Atividade" });
     const attributes = screen.getByRole("heading", { name: /Atributos/i });
 
     expect(chronicle.compareDocumentPosition(flame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(flame.compareDocumentPosition(attributes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(attributes.compareDocumentPosition(chronicle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chronicle.nextElementSibling).toBe(flame);
   });
 

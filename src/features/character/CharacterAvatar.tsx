@@ -13,6 +13,8 @@ interface CharacterAvatarProps {
   /** Size of the avatar itself; the frame around it is larger. */
   size?: number;
   className?: string;
+  /** Classes that size the framed slot (responsive callers); replaces `size` for the layout. */
+  slotClassName?: string;
   rarity?: "common" | "rare" | "epic" | "legendary";
 }
 
@@ -30,14 +32,15 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
   username,
   size = 112,
   className = "",
+  slotClassName,
   rarity = "common",
 }) => (
   <FramedAvatar
     username={username}
     avatarUrl={photoUrl}
     alt={photoAlt}
-    size={Math.round(size / AVATAR_SLOT_RATIO)}
-    className={className}
+    size={slotClassName ? undefined : Math.round(size / AVATAR_SLOT_RATIO)}
+    className={slotClassName ? `${slotClassName} ${className}` : className}
     contentClassName={`border-2 ${rarityBorders[rarity]}`}
     priority
     fallback={

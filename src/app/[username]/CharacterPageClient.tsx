@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { RPGCharacter } from "@/game/types";
-import { CharacterHeader, AttributesPanel, ActivitySummary } from "@/features/character";
+import { CharacterHeader, ActivitySummary } from "@/features/character";
 import type { ClassExplanation } from "@/features/character/classExplanation";
 import { ClassExplanationDialog } from "@/features/character/ClassExplanationDialog";
 import { CharacterTabs, CharacterActiveTab, CHARACTER_TABS_ID_PREFIX } from "@/features/character/CharacterTabs";
@@ -197,7 +197,6 @@ export default function CharacterPage({
                 onShareChapter={calculatedNumbersPublishable ? ({ year, title }) => setShareTarget({ kind: "chronicle", year, title }) : undefined}
               />
               {activityFlame && <ActivityFlameSection model={activityFlame} />}
-              <AttributesPanel stats={character.stats} coverage={character.calculationCoverage.attributes} />
               {livePresentation.v2 && (
                 <GrimoireSection
                   v2={livePresentation.v2}

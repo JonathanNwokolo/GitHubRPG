@@ -25,6 +25,7 @@ import { RPGButton, RPGDivider, RPGPanel } from "@/features/rpg-ui";
 import type { RPGCharacter } from "@/game/types";
 import { getTranslation } from "@/i18n";
 import { useUiStore } from "@/stores/useUiStore";
+import { DuelScoreboard } from "./DuelScoreboard";
 import { DuelVsBadge } from "./DuelVsBadge";
 import { canCharacterDuel, createDuel } from "./engine";
 import type { DuelRound as DuelRoundType, DuelSide } from "./engine";
@@ -51,6 +52,13 @@ const ROUND_ICONS: Record<string, React.ComponentType<{ className?: string }>> =
   legacy: RpgCrown,
   signature: RpgSparkles,
 };
+
+/** Top of the space a card can use: under the navbar and, while it is pinned, under the scoreboard too. */
+function getUsableTop(): number {
+  const header = document.querySelector<HTMLElement>("header.sticky")?.getBoundingClientRect().bottom ?? 0;
+  const scoreboard = document.querySelector<HTMLElement>('[data-duel-scoreboard="pinned"]')?.offsetHeight ?? 0;
+  return header + scoreboard + 16;
+}
 
 function roundHighlight(hero: DuelRoundType["heroA"], t: ReturnType<typeof getTranslation>["duel"]): string {
   const highlight = hero.highlight;
@@ -90,12 +98,12 @@ function HeroCard({
       {/* Top Banner: Challenger Slot & Level */}
       <div className="flex items-center justify-between gap-2 border-b border-amber-900/30 pb-3">
         {isOverrideWinner ? (
-          <span className="border border-amber-400 bg-amber-950/80 px-2.5 py-1 font-pixel text-[9px] sm:text-[10px] uppercase tracking-wider text-amber-200">
+          <span className="border border-amber-400 bg-amber-950/80 px-2.5 py-1 font-pixel text-[9px] sm:text-[10px] tracking-wider text-amber-200">
             ✦ {isPt ? "O CRIADOR" : "THE CREATOR"} ✦
           </span>
         ) : (
-          <span className="border border-amber-500/40 bg-rpg-void/90 px-2.5 py-1 font-pixel text-[9px] sm:text-[10px] uppercase tracking-wider text-amber-300">
-            {side === "A" ? (isPt ? "CAMPEÃO I" : "CHAMPION I") : isPt ? "CAMPEÃO II" : "CHAMPION II"}
+          <span className="border border-amber-500/40 bg-rpg-void/90 px-2.5 py-1 font-pixel text-[9px] sm:text-[10px] tracking-wider text-amber-300">
+            {side === "A" ? (isPt ? "Campeão I" : "Champion I") : isPt ? "Campeão II" : "Champion II"}
           </span>
         )}
         <span className="border border-rpg-goldDark/70 bg-rpg-void/90 px-2.5 py-1 font-mono text-xs font-bold text-amber-200">
@@ -227,14 +235,14 @@ function DuelRound({
         {/* Round Header / Quadro de Julgamento */}
         <div className="text-center">
           <div className="inline-flex items-center gap-1.5 border border-rpg-crimson/50 bg-red-950/40 px-3 py-1 mb-2">
-            <span className="font-pixel text-[10px] uppercase tracking-widest text-red-300">
+            <span className="font-pixel text-[10px] tracking-widest text-red-300">
               {t.round} 0{index + 1}
             </span>
           </div>
 
           <div className="mt-1 flex items-center justify-center gap-2">
             <RoundIcon className="h-5 w-5 text-amber-400" />
-            <h3 className="font-pixel text-base sm:text-xl uppercase leading-relaxed text-amber-100">
+            <h3 className="font-pixel text-base sm:text-xl leading-relaxed text-amber-100">
               {t.rounds[round.id]}
             </h3>
           </div>
@@ -258,8 +266,8 @@ function DuelRound({
             }`}
           >
             {isWinnerA ? (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-amber-500 px-2 py-0.5 font-pixel text-[8px] font-bold uppercase tracking-wider text-rpg-void shadow">
-                {isPt ? "VITÓRIA NO ROUND" : "ROUND WINNER"}
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-amber-500 px-2 py-0.5 font-pixel text-[8px] font-bold tracking-wider text-rpg-void shadow">
+                {isPt ? "Vitória no round" : "Round winner"}
               </div>
             ) : null}
 
@@ -271,8 +279,8 @@ function DuelRound({
             >
               {Math.round(round.heroA.power)}
             </p>
-            <span className="block font-pixel text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-500">
-              {isPt ? "PODER DO ROUND" : "ROUND POWER"}
+            <span className="block font-pixel text-[8px] sm:text-[9px] tracking-wider text-slate-500">
+              {isPt ? "Poder do round" : "Round power"}
             </span>
 
             <div className="mt-3 inline-block border border-amber-800/40 bg-rpg-void/80 px-2.5 py-1 text-xs font-semibold text-amber-300 break-words">
@@ -305,8 +313,8 @@ function DuelRound({
             }`}
           >
             {isWinnerB ? (
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-amber-500 px-2 py-0.5 font-pixel text-[8px] font-bold uppercase tracking-wider text-rpg-void shadow">
-                {isPt ? "VITÓRIA NO ROUND" : "ROUND WINNER"}
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-amber-500 px-2 py-0.5 font-pixel text-[8px] font-bold tracking-wider text-rpg-void shadow">
+                {isPt ? "Vitória no round" : "Round winner"}
               </div>
             ) : null}
 
@@ -318,8 +326,8 @@ function DuelRound({
             >
               {Math.round(round.heroB.power)}
             </p>
-            <span className="block font-pixel text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-500">
-              {isPt ? "PODER DO ROUND" : "ROUND POWER"}
+            <span className="block font-pixel text-[8px] sm:text-[9px] tracking-wider text-slate-500">
+              {isPt ? "Poder do round" : "Round power"}
             </span>
 
             <div className="mt-3 inline-block border border-amber-800/40 bg-rpg-void/80 px-2.5 py-1 text-xs font-semibold text-amber-300 break-words">
@@ -341,7 +349,7 @@ function DuelRound({
 
         {/* Round Verdict Bar */}
         <div
-          className={`mt-6 flex items-center justify-center gap-2 border-t pt-3.5 font-pixel text-xs sm:text-sm uppercase tracking-wider ${
+          className={`mt-6 flex items-center justify-center gap-2 border-t pt-3.5 font-pixel text-xs sm:text-sm tracking-wider ${
             round.winner === "draw" ? "border-slate-800 text-slate-300" : "border-amber-900/40 text-amber-300"
           }`}
         >
@@ -566,8 +574,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
     if (signal.aborted || isSkippedRef.current || !isFollowingRef.current) return;
 
     const rect = target.getBoundingClientRect();
-    const stickyHeader = document.querySelector<HTMLElement>("header.sticky");
-    const usableTop = (stickyHeader?.getBoundingClientRect().bottom ?? 0) + 16;
+    const usableTop = getUsableTop();
     const usableBottom = window.innerHeight - 16;
     const usableHeight = Math.max(1, usableBottom - usableTop);
     if (rect.width === 0 && rect.height === 0) return;
@@ -648,6 +655,12 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
     void runRound();
     return () => controller.abort();
   }, [duel, frameCard, roundsComplete, shouldReduce, visibleRounds, waitForPacingDelay]);
+
+  // The blow of each round lands with its card.
+  useEffect(() => {
+    if (!duel || shouldReduce || isSkippedRef.current || visibleRounds === 0) return;
+    if (duel.rounds[visibleRounds - 1]?.winner !== "draw") playClashSound();
+  }, [duel, shouldReduce, visibleRounds]);
 
   useEffect(() => {
     const onWheel = () => suspendFollow();
@@ -758,8 +771,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
     if (followFrameRef.current !== null) window.cancelAnimationFrame(followFrameRef.current);
     followFrameRef.current = window.requestAnimationFrame(() => {
       const rect = target.getBoundingClientRect();
-      const stickyHeader = document.querySelector<HTMLElement>("header.sticky");
-      const usableTop = (stickyHeader?.getBoundingClientRect().bottom ?? 0) + 16;
+      const usableTop = getUsableTop();
       const usableBottom = window.innerHeight - 16;
       const usableHeight = Math.max(1, usableBottom - usableTop);
       const centeredTop = rect.height >= usableHeight
@@ -861,7 +873,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
   const winner = duel.winner === "draw" ? null : usernames[duel.winner];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 overflow-x-hidden sm:space-y-10">
+    <div className="mx-auto max-w-5xl space-y-8 overflow-x-clip sm:space-y-10">
       {/* Arena Stage Header */}
       <header className="relative text-center">
         <div className="mx-auto mb-3 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-rpg-goldDark/70 bg-gradient-to-b from-rpg-surface via-rpg-obsidian to-rpg-void shadow-[0_0_20px_rgba(239,68,68,0.25)]">
@@ -869,12 +881,12 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
         </div>
 
         <div className="inline-flex items-center gap-2 border border-amber-500/40 bg-amber-950/40 px-3 py-1 mb-2">
-          <span className="font-pixel text-[10px] uppercase tracking-widest text-amber-300">
-            {isPt ? "CONFRONTO DE LENDAS" : "CLASH OF LEGENDS"}
+          <span className="font-pixel text-[10px] tracking-widest text-amber-300">
+            {isPt ? "Confronto de lendas" : "Clash of legends"}
           </span>
         </div>
 
-        <h1 className="font-pixel text-xl sm:text-3xl uppercase leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+        <h1 className="font-pixel text-xl sm:text-3xl leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
           {t.title}
         </h1>
 
@@ -891,7 +903,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
         />
         <div className="flex flex-col items-center justify-center py-2 sm:py-0">
           <DuelVsBadge size="lg" ariaLabel={t.versus} showWings={true} />
-          <span className="mt-2 font-pixel text-[9px] uppercase tracking-widest text-rpg-crimson" aria-hidden="true">
+          <span className="mt-2 font-pixel text-[9px] tracking-widest text-rpg-crimson" aria-hidden="true">
             {t.versus}
           </span>
         </div>
@@ -909,7 +921,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
           <button
             type="button"
             onClick={skipAnimation}
-            className="inline-flex items-center gap-2 border border-amber-900/60 bg-rpg-surface/90 px-4 py-2 font-pixel text-[10px] uppercase tracking-wider text-amber-200 shadow-pixel hover:border-amber-500 hover:text-amber-100 transition-colors"
+            className="inline-flex items-center gap-2 border border-amber-900/60 bg-rpg-surface/90 px-4 py-2 font-pixel text-[10px] tracking-wider text-amber-200 shadow-pixel hover:border-amber-500 hover:text-amber-100 transition-colors"
           >
             <RpgZap className="h-3.5 w-3.5 text-amber-400" />
             <span>{t.skipAnimation}</span>
@@ -926,7 +938,7 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
               return !current;
             });
           }}
-          className={`inline-flex items-center gap-2 border px-4 py-2 font-pixel text-[10px] uppercase tracking-wider shadow-pixel transition-colors ${
+          className={`inline-flex items-center gap-2 border px-4 py-2 font-pixel text-[10px] tracking-wider shadow-pixel transition-colors ${
             isFollowingDuel
               ? "border-emerald-600/60 bg-emerald-950/40 text-emerald-200 hover:border-emerald-400"
               : "border-amber-900/60 bg-rpg-surface/90 text-amber-200 hover:border-amber-500"
@@ -936,6 +948,19 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
           <span>{isFollowingDuel ? t.followingDuel : t.followDuel}</span>
         </button>
       </div>
+
+      {/* The fight at a glance. The Creator Override result rewrites the HP on its own screen. */}
+      {!shouldReduce && !(duel.creatorOverride && overridePhase === "final") && (
+        <DuelScoreboard
+          heroA={stateA.character}
+          heroB={stateB.character}
+          hpA={hpA}
+          hpB={hpB}
+          round={visibleRounds}
+          roundWinner={visibleRounds > 0 ? duel.rounds[Math.min(visibleRounds, duel.rounds.length) - 1].winner : null}
+          pinned={!roundsComplete}
+        />
+      )}
 
       {/* Rounds Sequence: Hidden in Creator Override once rewritten/final so no contradictory cards appear */}
       {(!duel.creatorOverride || overridePhase !== "final") && (
@@ -1013,14 +1038,14 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
 
             <div className="inline-flex items-center gap-2 border border-amber-500/50 bg-amber-950/60 px-3.5 py-1 mb-3">
               <RpgCrown className="h-4 w-4 text-amber-400" />
-              <span className="font-pixel text-[10px] uppercase tracking-widest text-amber-300">
+              <span className="font-pixel text-[10px] tracking-widest text-amber-300">
                 {t.result}
               </span>
             </div>
 
             <h2
               id="duel-result-title"
-              className="font-pixel text-xl sm:text-3xl uppercase leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-600 drop-shadow-[0_2px_8px_rgba(245,158,11,0.5)]"
+              className="font-pixel text-xl sm:text-3xl leading-relaxed text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-600 drop-shadow-[0_2px_8px_rgba(245,158,11,0.5)]"
             >
               {winner ? t.won.replace("{username}", winner) : t.legendaryDraw}
             </h2>
@@ -1039,8 +1064,8 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
                 <span className="my-1 block font-pixel text-3xl sm:text-5xl font-bold">
                   {duel.scoreA}
                 </span>
-                <span className="block font-pixel text-[8px] uppercase tracking-wider text-slate-500">
-                  {duel.scoreA === 1 ? (isPt ? "ROUND" : "ROUND") : isPt ? "ROUNDS" : "ROUNDS"}
+                <span className="block font-pixel text-[8px] tracking-wider text-slate-500">
+                  {duel.scoreA === 1 ? (isPt ? "Round" : "Round") : isPt ? "Rounds" : "Rounds"}
                 </span>
               </div>
 
@@ -1061,8 +1086,8 @@ export function DuelArena({ heroA, heroB }: { heroA: string; heroB: string }) {
                 <span className="my-1 block font-pixel text-3xl sm:text-5xl font-bold">
                   {duel.scoreB}
                 </span>
-                <span className="block font-pixel text-[8px] uppercase tracking-wider text-slate-500">
-                  {duel.scoreB === 1 ? (isPt ? "ROUND" : "ROUND") : isPt ? "ROUNDS" : "ROUNDS"}
+                <span className="block font-pixel text-[8px] tracking-wider text-slate-500">
+                  {duel.scoreB === 1 ? (isPt ? "Round" : "Round") : isPt ? "Rounds" : "Rounds"}
                 </span>
               </div>
             </div>

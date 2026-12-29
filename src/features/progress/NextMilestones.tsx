@@ -19,7 +19,7 @@ export const NextMilestones: React.FC<NextMilestonesProps> = ({ milestones }) =>
 
   return (
     <section aria-labelledby="milestones-title" className="space-y-8">
-      <ProfileSectionHeader id="milestones-title" title={t.milestones.title} subtitle={t.milestones.subtitle} />
+      <ProfileSectionHeader variant="quiet" id="milestones-title" title={t.milestones.title} subtitle={t.milestones.subtitle} />
 
       {milestones.length === 0 ? (
         <p className="pf-muted text-center font-sans text-sm">{t.milestones.empty}</p>

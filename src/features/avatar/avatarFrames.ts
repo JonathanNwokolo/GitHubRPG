@@ -26,7 +26,7 @@ export const AVATAR_FRAMES: readonly AvatarFrame[] = [
   { id: "frost", src: "/avatar-frames/avatar-frame-frost-01.webp", avatarRatio: 0.53, visibleBottom: 0.971 },
   { id: "ruby", src: "/avatar-frames/avatar-frame-ruby-01.webp", avatarRatio: 0.65, visibleBottom: 0.984 },
   { id: "sapphire", src: "/avatar-frames/avatar-frame-sapphire-01.webp", avatarRatio: 0.6, visibleBottom: 0.936 },
-  { id: "ember", src: "/avatar-frames/avatar-frame-ember-01.webp", avatarRatio: 0.5, visibleBottom: 0.930 },
+  { id: "ember", src: "/avatar-frames/avatar-frame-ember-01.webp", avatarRatio: 0.54, visibleBottom: 0.930 },
 ];
 
 /** Used when there is no username to hash (a stable choice, never random). */

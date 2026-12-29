@@ -58,7 +58,7 @@ export function CharacterForgeLoading({ language }: CharacterForgeLoadingProps) 
             <div className="flex items-center justify-center gap-4 text-center sm:gap-5">
               <ForgeSigil />
               <div className="max-w-xl text-left">
-                <p className="font-pixel text-[10px] uppercase tracking-[0.18em] text-rpg-gold sm:text-xs">
+                <p className="font-pixel text-[10px] tracking-[0.18em] text-rpg-gold sm:text-xs">
                   {t.forgeTitle}
                 </p>
                 <p className="mt-2 font-sans text-sm text-rpg-parchmentMuted sm:text-base" data-testid="forge-message">

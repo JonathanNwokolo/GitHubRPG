@@ -78,7 +78,7 @@ export const ActivityFlameSection: React.FC<ActivityFlameSectionProps> = ({ mode
   const current: FlameYear | undefined =
     model.years.find((entry) => entry.year === selected) ?? model.years[model.years.length - 1];
 
-  const header = <ProfileSectionHeader id="activity-flame-title" title={t.title} subtitle={t.subtitle} />;
+  const header = <ProfileSectionHeader variant="quiet" id="activity-flame-title" title={t.title} subtitle={t.subtitle} />;
 
   // No calendar at all, or one in which nothing was ever lit: an empty state, never an error and never a made-up number.
   if (!current || model.totalContributions === 0) {

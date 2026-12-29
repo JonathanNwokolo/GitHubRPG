@@ -586,3 +586,78 @@
     perspective: 800px;
   }
 }
+
+/* ---------- Scoreboard: both heroes and their HP, pinned under the navbar while the rounds play ---------- */
+.duel-scoreboard {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(28, 21, 20, 0.97), rgba(14, 11, 13, 0.97));
+  border: 1px solid #70502a;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.7),
+    0 10px 24px rgba(0, 0, 0, 0.6);
+}
+
+.duel-scoreboard--pinned {
+  position: sticky;
+  /* Height of the navbar. */
+  top: 65px;
+}
+
+@media (min-width: 640px) {
+  .duel-scoreboard--pinned {
+    top: 69px;
+  }
+
+  .duel-scoreboard {
+    gap: 18px;
+    padding: 8px 20px;
+  }
+}
+
+.duel-scoreboard__side {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.duel-scoreboard__side--b {
+  flex-direction: row-reverse;
+}
+
+/* The second hero's bar drains towards their own portrait. */
+.duel-scoreboard__side--b .pf-meter__fill {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .duel-scoreboard__side--hit-odd {
+    animation: duel-hit-odd 420ms ease-out;
+  }
+
+  .duel-scoreboard__side--hit-even {
+    animation: duel-hit-even 420ms ease-out;
+  }
+}
+
+@keyframes duel-hit-odd {
+  0% { transform: none; filter: brightness(1.9) saturate(1.4); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  100% { transform: none; filter: none; }
+}
+
+@keyframes duel-hit-even {
+  0% { transform: none; filter: brightness(1.9) saturate(1.4); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  100% { transform: none; filter: none; }
+}

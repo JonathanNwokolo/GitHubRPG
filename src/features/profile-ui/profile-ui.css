@@ -137,18 +137,34 @@
 }
 
 /*
- * Hero composition. Phone: one centered column. Tablet/desktop: portrait on the left, the rest stacked.
+ * Hero composition. Phone: portrait beside the name, then one column. Tablet/desktop: portrait on the left, the rest stacked.
  * Wide desktop: identity and status become two areas side by side.
  */
 .pf-hero__grid {
   display: grid;
-  gap: 22px;
-  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 18px;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
-    "portrait"
-    "identity"
-    "status"
-    "actions";
+    "portrait headline"
+    "details details"
+    "status status"
+    "actions actions";
+}
+
+/* Phone: portrait and name share the first row, so who the hero is fits the first screen. */
+.pf-hero__identity {
+  display: contents;
+}
+
+.pf-hero__headline {
+  grid-area: headline;
+  align-self: center;
+  min-width: 0;
+}
+
+.pf-hero__details {
+  grid-area: details;
+  min-width: 0;
 }
 
 @media (min-width: 768px) {
@@ -175,6 +191,7 @@
 }
 
 .pf-hero__portrait {
+  --pf-slot: 118px;
   grid-area: portrait;
   display: flex;
   flex-direction: column;
@@ -184,13 +201,35 @@
 /* Side by side, the portrait column is centered against the whole block instead of hanging from the top. */
 @media (min-width: 768px) {
   .pf-hero__portrait {
+    --pf-slot: 187px;
     align-self: center;
+  }
+
+  .pf-hero__identity {
+    grid-area: identity;
+    display: block;
+    min-width: 0;
+  }
+
+  .pf-hero__details {
+    margin-top: 10px;
   }
 }
 
-.pf-hero__identity {
-  grid-area: identity;
-  min-width: 0;
+/* The framed avatar is sized by the layout; the frame may bleed a little past it. */
+.pf-hero__slot {
+  width: var(--pf-slot);
+  height: var(--pf-slot);
+}
+
+@media (max-width: 767px) {
+  .pf-hero__portrait .pf-plate {
+    width: 104px;
+  }
+
+  .pf-hero__portrait .pf-plate__value {
+    font-size: 18px;
+  }
 }
 
 /* Three columns: the shorter identity block sits on the middle of the taller status block. */
@@ -267,6 +306,138 @@
   text-shadow:
     0 2px 3px #000,
     0 0 14px rgba(240, 164, 58, 0.4);
+}
+
+/* ---------- Hero reveal (once per visit, see useHeroReveal) ---------- */
+@property --pf-count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.pf-count {
+  position: relative;
+  display: inline-block;
+}
+
+.pf-count__roll {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal="on"] .pf-avatar-aura {
+    animation: pf-reveal-frame 1000ms ease-out both;
+  }
+
+  /* The real number waits, invisible, while a decorative counter rolls up to it. */
+  [data-reveal="on"] .pf-count__value {
+    animation: pf-reveal-show 1ms linear 1250ms both;
+  }
+
+  [data-reveal="on"] .pf-count__roll {
+    position: absolute;
+    inset: 0;
+    display: block;
+    text-align: center;
+    counter-reset: pf-level var(--pf-count);
+    animation:
+      pf-reveal-count 850ms cubic-bezier(0.2, 0.7, 0.3, 1) 400ms both,
+      pf-reveal-hide 1ms linear 1250ms forwards;
+  }
+
+  [data-reveal="on"] .pf-count__roll::before {
+    content: counter(pf-level);
+  }
+
+  [data-reveal="on"] .pf-hero__class {
+    transform-origin: left center;
+    animation: pf-reveal-stamp 340ms ease-out 1150ms both;
+  }
+
+  [data-reveal="on"] .pf-meter__fill {
+    transform-origin: left center;
+    animation: pf-reveal-fill 700ms cubic-bezier(0.2, 0.7, 0.3, 1) 450ms both;
+  }
+
+  [data-reveal="on"] .pf-attribute:nth-child(2) .pf-meter__fill {
+    animation-delay: 570ms;
+  }
+
+  [data-reveal="on"] .pf-attribute:nth-child(3) .pf-meter__fill {
+    animation-delay: 690ms;
+  }
+
+  [data-reveal="on"] .pf-attribute:nth-child(4) .pf-meter__fill {
+    animation-delay: 810ms;
+  }
+
+  [data-reveal="on"] .pf-attribute:nth-child(5) .pf-meter__fill {
+    animation-delay: 930ms;
+  }
+}
+
+@keyframes pf-reveal-frame {
+  0% {
+    filter: brightness(0.25) saturate(0.4) drop-shadow(0 0 0 rgba(240, 164, 58, 0));
+  }
+
+  55% {
+    filter: brightness(1.45) saturate(1.15) drop-shadow(0 0 34px rgba(240, 164, 58, 0.75));
+  }
+
+  100% {
+    filter: brightness(1) saturate(1) drop-shadow(0 0 14px rgba(240, 164, 58, 0.16));
+  }
+}
+
+@keyframes pf-reveal-count {
+  from {
+    --pf-count: 0;
+  }
+
+  to {
+    --pf-count: var(--pf-count-to);
+  }
+}
+
+@keyframes pf-reveal-show {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pf-reveal-hide {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Grows from inside: starting larger than its box would push phones into horizontal scroll. */
+@keyframes pf-reveal-stamp {
+  from {
+    opacity: 0;
+    filter: brightness(2.2);
+    transform: scale(0.75);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pf-reveal-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: none;
+  }
 }
 
 /* ---------- Buttons (3-slice: only the middle stretches) ---------- */
@@ -424,9 +595,9 @@
 }
 
 /* ---------- Section header ---------- */
+/* No forced capitals: the pixel font draws accented capitals (Ó, Ã, Ç) in lowercase shapes, so "PRÓXIMOS" looks broken. */
 .pf-section-title {
   font-family: var(--font-pixel), monospace;
-  text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--pf-gold, #f7e0aa);
   text-shadow:
@@ -484,65 +655,25 @@
   }
 }
 
-/* ---------- Attribute rail ---------- */
-.pf-rail {
-  --h: 64px;
-  position: relative;
+/* ---------- Attributes (compact list inside the hero header) ---------- */
+.pf-attributes {
   display: grid;
-  min-width: 0;
-  height: var(--h);
+  gap: 9px;
+}
+
+.pf-attribute {
+  display: grid;
   align-items: center;
-  align-content: center;
-  column-gap: 8px;
-  row-gap: 2px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "label value"
-    "meter meter";
-  padding: 0 4px;
-  border-style: solid;
-  border-width: 0 calc(var(--h) * 0.91) 0 calc(var(--h) * 1.09);
-  border-image: url("/profile-ui/attributes/profile-attribute-rail.webp") 0 100 0 120 fill / 0 calc(var(--h) * 0.91) 0
-    calc(var(--h) * 1.09) stretch;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+  column-gap: 12px;
+  grid-template-columns: 8.25rem minmax(0, 1fr) 2.75rem;
 }
 
-.pf-rail .pf-meter {
-  height: 10px;
+.pf-attribute--unavailable {
+  grid-template-columns: 8.25rem minmax(0, 1fr);
 }
 
-/* Wide enough: label, meter and value share one line. */
-@media (min-width: 640px) {
-  .pf-rail {
-    --h: 64px;
-    grid-template-columns: minmax(120px, 190px) minmax(0, 1fr) auto;
-    grid-template-areas: "label meter value";
-    column-gap: 16px;
-  }
-
-  .pf-rail .pf-meter {
-    height: 15px;
-  }
-}
-
-.pf-rail__label {
-  grid-area: label;
-  min-width: 0;
-}
-
-.pf-rail__meter {
-  grid-area: meter;
-}
-
-.pf-rail__value {
-  grid-area: value;
+.pf-attribute__value {
   text-align: right;
-}
-
-@media (min-width: 640px) {
-  .pf-rail__value {
-    min-width: 5.25rem;
-  }
 }
 
 /* ---------- Meter (the real bar, drawn in CSS) ---------- */
@@ -957,6 +1088,34 @@
     0 0 26px rgba(232, 121, 249, 0.28);
 }
 
+/* Only the two top rarities are alive: a slow glint crosses the plate, resting most of the cycle. */
+@media (prefers-reduced-motion: no-preference) {
+  .pf-achievement-card--legendary.pf-achievement-card--unlocked::before,
+  .pf-achievement-card--mythic.pf-achievement-card--unlocked::before {
+    background: linear-gradient(110deg, transparent 42%, var(--pf-glint) 50%, transparent 58%) 160% 0 / 260% 100% no-repeat;
+    animation: pf-glint 6s ease-in-out infinite;
+  }
+}
+
+.pf-achievement-card--legendary {
+  --pf-glint: rgba(255, 214, 140, 0.2);
+}
+
+.pf-achievement-card--mythic {
+  --pf-glint: rgba(244, 164, 255, 0.22);
+}
+
+@keyframes pf-glint {
+  0%,
+  55% {
+    background-position: 160% 0;
+  }
+
+  100% {
+    background-position: -60% 0;
+  }
+}
+
 /* LOCKED / DORMANT state */
 .pf-achievement-card--locked {
   border-color: #352a1d;
@@ -1150,6 +1309,10 @@
 }
 
 /* ---------- Grimoire Tomes & Modules ---------- */
+.pf-grimoire-card.flex-row {
+  flex-direction: row;
+}
+
 .pf-grimoire-card {
   position: relative;
   display: flex;

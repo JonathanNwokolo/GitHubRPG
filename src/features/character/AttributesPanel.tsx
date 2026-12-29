@@ -11,7 +11,7 @@ import {
   RpgLayers,
   RpgCalendar,
 } from "@/design-system";
-import { ProfileAttributeRail, ProfileSectionHeader, type ProfileMeterTone } from "@/features/profile-ui";
+import { ProfileMeter, type ProfileMeterTone } from "@/features/profile-ui";
 import { useUiStore } from "@/stores/useUiStore";
 import { getTranslation } from "@/i18n";
 
@@ -20,11 +20,11 @@ interface AttributesPanelProps {
   coverage: CharacterCalculationCoverage["attributes"];
 }
 
+/** The five attributes as a compact list, shown inside the hero header: they are the core of the sheet. */
 export const AttributesPanel: React.FC<AttributesPanelProps> = ({ stats, coverage }) => {
   const { language } = useUiStore();
   const t = getTranslation(language);
 
-  // Each attribute keeps its own hue (as before); the rail around it is always the same gold metal.
   const statItems: Array<{
     key: keyof RPGStats;
     label: string;
@@ -70,35 +70,35 @@ export const AttributesPanel: React.FC<AttributesPanelProps> = ({ stats, coverag
   ];
 
   return (
-    <section aria-labelledby="attributes-title" className="space-y-8">
-      <ProfileSectionHeader id="attributes-title" title={t.character.attributesTitle} subtitle={t.character.scale} />
+    <section aria-labelledby="attributes-title" className="space-y-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="attributes-title" className="pf-section-title text-[11px] leading-relaxed">{t.character.attributesTitle}</h2>
+        <span className="pf-muted shrink-0 font-sans text-[11px]">{t.character.scale}</span>
+      </div>
 
-      <div className="mx-auto max-w-4xl space-y-2 px-2 sm:space-y-3.5 sm:px-4">
-        {statItems.map((stat) => coverage[stat.key] === "complete" ? (
-          <ProfileAttributeRail
-            key={stat.key}
-            name={stat.label}
-            value={stats[stat.key]}
-            valueSuffix="/ 100"
-            tone={stat.tone}
-            label={
-              <Tooltip content={stat.desc} side="top">
-                <span className="flex cursor-help items-center gap-2 transition-colors hover:text-amber-300">
-                  {stat.icon}
-                  <span>{stat.label}</span>
-                </span>
+      <div className="pf-attributes">
+        {statItems.map((stat) => {
+          const label = (
+            <span className="flex items-center gap-2 font-sans text-xs font-bold text-amber-50 sm:text-sm">
+              {stat.icon}
+              <span>{stat.label}</span>
+            </span>
+          );
+          return coverage[stat.key] === "complete" ? (
+            <div key={stat.key} className="pf-attribute">
+              <Tooltip content={stat.desc} side="top" className="left-0 w-56 translate-x-0 whitespace-normal">
+                <span className="cursor-help">{label}</span>
               </Tooltip>
-            }
-          />
-        ) : (
-          <div key={stat.key} className="pf-rail" role="status" aria-label={`${stat.label}: ${t.attributes.unavailable}`}>
-            <div className="pf-rail__label font-sans text-sm font-bold text-amber-50">
-              <span className="flex items-center gap-2">{stat.icon}<span>{stat.label}</span></span>
+              <ProfileMeter value={stats[stat.key]} max={100} tone={stat.tone} size="sm" aria-label={stat.label} />
+              <span className="pf-attribute__value font-pixel text-xs text-amber-100">{stats[stat.key]}</span>
             </div>
-            <div className="pf-rail__meter h-2 rounded bg-slate-800/80" aria-hidden="true" />
-            <div className="pf-rail__value font-sans text-xs font-semibold text-slate-400">{t.attributes.unavailable}</div>
-          </div>
-        ))}
+          ) : (
+            <div key={stat.key} className="pf-attribute pf-attribute--unavailable" role="status" aria-label={`${stat.label}: ${t.attributes.unavailable}`}>
+              {label}
+              <span className="font-sans text-xs font-semibold text-slate-400">{t.attributes.unavailable}</span>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
