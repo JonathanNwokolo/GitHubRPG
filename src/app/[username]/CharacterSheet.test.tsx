@@ -8,6 +8,8 @@ import type { DeveloperChronicle } from "@/features/chronicle/types";
 import type { RPGCharacter } from "@/game/types";
 import { recordInvokedProfile } from "@/data/usage/invokedProfiles";
 import CharacterSheet from "./CharacterSheet";
+import { QuotaNotice } from "./QuotaNotice";
+import { savedCopyAgeMinutes } from "./quota";
 import { after } from "next/server";
 
 vi.mock("next/navigation", () => ({
@@ -41,7 +43,7 @@ describe("CharacterSheet (the slow, streamed part of the route)", () => {
   });
 
   it("renders a valid character from the server-loaded data, using the page's data source", async () => {
-    const character = { identity: { username: "torvalds" }, progression: { level: 58 } };
+    const character = { identity: { username: "torvalds" }, progression: { level: 58 }, meta: { isDemo: false, referenceDate: new Date().toISOString() } };
     const chronicle = { adventurerName: "Linus", coverage: "full" };
     const classExplanation = { status: "language", className: "Guerreiro" };
     mockedLoadCharacter.mockResolvedValueOnce({
@@ -68,7 +70,6 @@ describe("CharacterSheet (the slow, streamed part of the route)", () => {
   it("GitHub failures are rethrown untouched for error.tsx (never turned into a 404)", async () => {
     for (const failure of [
       new GitHubUnavailableError("network"),
-      new GitHubRateLimitError("secondary", null, 0),
       new Error("boom"),
     ]) {
       mockedLoadCharacter.mockRejectedValueOnce(failure);
@@ -77,9 +78,23 @@ describe("CharacterSheet (the slow, streamed part of the route)", () => {
     }
   });
 
+  it("a quota denial after the existence check shows the notice, not the generic error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mockedLoadCharacter.mockRejectedValueOnce(new GitHubRateLimitError("secondary", new Date(Date.now() + 90_000), 0));
+    await expect(CharacterSheet({ username: "torvalds", source })).resolves.toMatchObject({ type: QuotaNotice, props: { scope: "project" } });
+  });
+
+  it("only a real sheet older than half an hour is called a saved copy", () => {
+    const now = Date.parse("2026-10-05T12:00:00Z");
+    const meta = (minutes: number, isDemo = false) => ({ isDemo, referenceDate: new Date(now - minutes * 60_000).toISOString() }) as RPGCharacter["meta"];
+    expect(savedCopyAgeMinutes(meta(16), now)).toBeNull();
+    expect(savedCopyAgeMinutes(meta(125), now)).toBe(125);
+    expect(savedCopyAgeMinutes(meta(125, true), now)).toBeNull();
+  });
+
   describe("unique-profile counter", () => {
     const product = (username: string) => ({
-      character: { identity: { username }, progression: { level: 1 } } as unknown as RPGCharacter,
+      character: { identity: { username }, progression: { level: 1 }, meta: { isDemo: false, referenceDate: new Date().toISOString() } } as unknown as RPGCharacter,
       chronicle: {} as unknown as DeveloperChronicle,
       classExplanation: {} as unknown as ClassExplanation,
       presentation: { v2Enabled: false, delivery: "unavailable" as const, v2: null },

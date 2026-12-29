@@ -24,7 +24,7 @@ const FLAME = buildActivityFlame({
   referenceDate: "2026-10-09T00:00:00Z",
 });
 
-function renderPage(withFlame: boolean) {
+function renderPage(withFlame: boolean, savedCopyAgeMinutes?: number) {
   const profile = makeAverageProfile({ username: "artorias" });
   const character = createRPGCharacter(profile);
   return render(
@@ -34,6 +34,7 @@ function renderPage(withFlame: boolean) {
       activityFlame={withFlame ? FLAME : undefined}
       classExplanation={buildClassExplanation(character.archetype, analyzeLanguages(profile.languages), profile.languagesCoverage)}
       username={profile.username}
+      savedCopyAgeMinutes={savedCopyAgeMinutes}
     />
   );
 }
@@ -69,5 +70,21 @@ describe("CharacterPageClient: Chama da Atividade", () => {
 
     expect(screen.queryByRole("region", { name: "Chama da Atividade" })).not.toBeInTheDocument();
     expect(document.getElementById("chronicle")).toBeInTheDocument();
+  });
+});
+
+describe("CharacterPageClient: saved copy notice", () => {
+  it("tells how old a saved copy is, in the interface language", () => {
+    renderPage(false, 125);
+    expect(screen.getByText(/cerca de 2 horas atrás/)).toBeInTheDocument();
+    cleanup();
+    useUiStore.setState({ language: "en" });
+    renderPage(false, 45);
+    expect(screen.getByText(/about 45 minutes ago/)).toBeInTheDocument();
+  });
+
+  it("is absent on a normal sheet", () => {
+    renderPage(false);
+    expect(screen.queryByText("Cópia guardada desta ficha")).not.toBeInTheDocument();
   });
 });
