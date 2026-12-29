@@ -24,6 +24,7 @@ This is not a statistically stable traffic distribution. The limits below are pr
 - 30 unique cold usernames per authenticated Vercel client address per window;
 - 120 cold work admissions per client per window;
 - project reserve: stop new cold work when a known REST or GraphQL remaining value is at or below 100 until its reset; for a lower upstream quota, use 20% of that quota (capped at 100), so anonymous REST reserves 12 of 60 instead of failing immediately;
+- enrichment reserve: V2 work stops at 1,000 known remaining (capped at 20% of the quota), so basic sheets keep the rest;
 - enrichment concurrency: 2 active plus at most 4 queued per process.
 
 The unique-username limit is six times the complete representative sample. For the normal authenticated quota, the project reserve is more than three times the observed REST p90 and also leaves several observed large GraphQL base loads. Scaling lower upstream quotas prevents the anonymous REST path (limit 60) from being classified as exhausted on its first successful response. GitHub GraphQL `remaining` is a point budget, not a request count, so this is an operational reserve rather than a conversion formula. Recalibrate only after a materially larger production window.
@@ -32,7 +33,7 @@ The unique-username limit is six times the complete representative sample. For t
 
 | Surface | Cost | Cache | Enrichment | Notes |
 | --- | --- | --- | --- | --- |
-| `/[username]` profile | EXPENSIVE | L1 base + L1/L2 V2 | CAN_TRIGGER_ENRICHMENT | Arbitrary username; V1 streams first. Non-interactive crawlers receive V1/SEO but cannot start V2. |
+| `/[username]` profile | EXPENSIVE | L1/L2 base + L1/L2 V2 | CAN_TRIGGER_ENRICHMENT | Arbitrary username; V1 streams first. Non-interactive crawlers receive V1/SEO but cannot start V2. |
 | `/api/characters/[username]` | MODERATE to EXPENSIVE | CDN + L1 base | CANNOT_TRIGGER_ENRICHMENT | Arbitrary V1 endpoint used by Duel. Client protection is applied only after base L1/negative/in-flight checks. |
 | `/api/experimental/v2/characters/[username]` | EXPENSIVE on cold, CHEAP on hit | L1/L2 V2 + L1 base | CAN_TRIGGER_ENRICHMENT | Cache lookup precedes project denial; polling keeps the existing 429 contract. |
 | `/api/heroes` / Hall | MODERATE on category cold | CDN + shared base source | CANNOT_TRIGGER_ENRICHMENT | Fixed editorial usernames; cache-only V2 lookup. |
@@ -48,7 +49,7 @@ The unique-username limit is six times the complete representative sample. For t
 2. Base L1, negative cache, in-flight dedupe, V2 L1/L2, and stale lookup run before a project denial.
 3. Client admission uses a SHA-256-derived key from `x-vercel-forwarded-for` only when `x-vercel-id` confirms the request passed through Vercel. Raw addresses are not stored or logged. Outside Vercel this layer fails open because there is no platform-authenticated address.
 4. V2 keeps two active enrichments and now bounds the queue at four. Excess cold work is denied for five seconds instead of extending Function duration indefinitely.
-5. Confirmed GitHub primary/secondary limits and known critical remaining values open a Runtime Cache circuit. The state is visible across instances and isolated by Vercel environment, so Preview cannot poison Production. After the reset, one probe per process enters half-open; success recovers and failure reopens temporarily.
+5. Confirmed GitHub primary/secondary limits and known critical remaining values open a Runtime Cache circuit. The state is visible across instances and isolated by Vercel environment, so Preview cannot poison Production. After the reset, one probe per process enters half-open; success (a 404 included) recovers and an upstream failure reopens temporarily. A visitor refused while the probe runs does not affect it, and a probe that never reports back expires after 60 seconds.
 6. Project denials return HTTP 429 with a bounded integer `Retry-After`. Cached/stale V2 remains usable; product pages keep V1 when V2 cannot start.
 
 GitHub 403 handling remains signal-based: `remaining=0` means primary rate limit; `Retry-After`, HTTP 429, or the official secondary/abuse message means secondary rate limit; other 403 responses remain permission/forbidden failures and do not open the circuit.
@@ -63,6 +64,7 @@ GitHub 403 handling remains signal-based: `remaining=0` means primary rate limit
 | Confirmed GitHub rate limit | Fail closed for new cold base/enrichment work. |
 | Known remaining budget at reserve | Fail closed until the known reset. |
 | Fresh cache hit | Serve. |
+| Stale base profile (up to 24 h past its TTL) during a quota denial | Serve it with its original `fetchedAt`; other upstream failures are not masked. |
 | Stale V2 hit during protection | Serve stale; do not schedule refresh. |
 | Negative 404 cache hit | Return the cached 404 without enrichment. |
 | Non-rate-limit GitHub 403 | Preserve the existing friendly upstream error; do not open the circuit. |

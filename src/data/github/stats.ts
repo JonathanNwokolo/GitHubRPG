@@ -32,7 +32,7 @@ export class RequestStats {
   }
 }
 
-export type CacheOutcome = "hit" | "miss" | "coalesced" | "not-found-hit";
+export type CacheOutcome = "hit" | "miss" | "coalesced" | "not-found-hit" | "shared-hit" | "shared-stale";
 
 /** Wall-clock time of the independent parts of one cold fetch (they overlap). */
 export interface FetchPhaseTimings {

@@ -6,6 +6,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useUiStore } from "@/stores/useUiStore";
 import { CharacterLoading } from "./CharacterLoading";
 import CharacterError from "./error";
+import { QuotaNotice } from "./QuotaNotice";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 
@@ -54,6 +55,24 @@ describe("CharacterLoading", () => {
     render(<CharacterLoading />);
 
     expect(screen.getByRole("status")).toHaveTextContent("Consulting the code oracles...");
+  });
+});
+
+describe("QuotaNotice", () => {
+  it("says how long to wait, lets the visitor retry and is not indexable", () => {
+    render(<QuotaNotice scope="project" retryAfterSeconds={601} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Tente de novo em cerca de 11 minutos.");
+    expect(document.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows the language and does not invent a time it was not given", () => {
+    useUiStore.setState({ language: "en" });
+    const { rerender } = render(<QuotaNotice scope="visitor" retryAfterSeconds={30} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("You summoned many new sheets in a short time. Try again in about 1 minute.");
+    rerender(<QuotaNotice scope="project" retryAfterSeconds={null} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Try again in a few minutes.");
   });
 });
 

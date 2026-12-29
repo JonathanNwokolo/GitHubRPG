@@ -3,12 +3,13 @@ import { assembleRawProfile } from "./assemble";
 import { TtlCache } from "./cache";
 import { systemClock, type Clock } from "./clock";
 import { fetchContributionHistory } from "./contributions";
-import { GitHubNotFoundError, GitHubRateLimitError } from "./errors";
+import { GitHubNotFoundError, GitHubRateLimitError, ProjectBudgetDeniedError } from "./errors";
 import { fetchRepositoryDataGraphQL } from "./graphqlRepositories";
 import { GitHubHttpClient, type RequestContext } from "./httpClient";
 import { CACHE_MAX_ENTRIES, CACHE_TTL_MS, NOT_FOUND_TTL_MS } from "./limits";
 import { fetchRepositoryData, fetchUser } from "./restFetchers";
 import { RequestStats, type CacheOutcome, type ProfileFetchReport } from "./stats";
+import { createSharedProfileCache, type SharedProfileCache } from "./sharedProfileCache";
 import { parseGitHubUsername, usernameKey } from "./username";
 import { getGitHubProjectProtection, GitHubProjectProtection } from "./protection";
 import { isVercelRuntime } from "../datasource/config";
@@ -36,9 +37,21 @@ export interface GitHubApiDataSourceOptions {
   /** Called after every getProfile (hit or miss) with request counts. Internal instrumentation only. */
   onReport?: (report: ProfileFetchReport) => void;
   projectProtection?: GitHubProjectProtection;
+  /** Base profiles shared between instances. Defaults to the Runtime Cache on Vercel and to none elsewhere. */
+  sharedCache?: SharedProfileCache | null;
 }
 
 const MAX_REPORTS_KEPT = 50;
+
+interface LoadedProfile {
+  raw: RawGitHubData;
+  outcome: "miss" | "shared-hit" | "shared-stale";
+}
+
+/** The quota (GitHub's or our own guard) refused the work: nothing is known to be wrong with the profile. */
+function isQuotaDenial(error: unknown): boolean {
+  return error instanceof GitHubRateLimitError || error instanceof ProjectBudgetDeniedError;
+}
 
 interface Deferred {
   promise: Promise<void>;
@@ -59,7 +72,7 @@ function deferred(): Deferred {
 /**
  * Real, public GitHub data. Server-side only (it holds the token).
  *
- *   getProfile -> cache / in-flight dedup -> REST (user) + GraphQL (repositories + languages, contributions)
+ *   getProfile -> cache / in-flight dedup / shared cache -> REST (user) + GraphQL (repositories + languages, contributions)
  *                 (without a token: REST for user, repositories and languages; no contributions)
  *              -> RawGitHubData (same contract as MockDataSource)
  *
@@ -75,11 +88,12 @@ export class GitHubApiDataSource implements GitHubDataSource {
   private readonly repositoryTransport: "auto" | "rest";
   private readonly cache: TtlCache<RawGitHubData>;
   private readonly notFound: TtlCache<true>;
-  private readonly inflight = new Map<string, Promise<RawGitHubData>>();
+  private readonly inflight = new Map<string, Promise<LoadedProfile>>();
   /** Per running fetch: settles when the user lookup (its first request) has answered. See ensureProfileExists. */
   private readonly lookups = new Map<string, Promise<void>>();
   private readonly reports: ProfileFetchReport[] = [];
   private readonly projectProtection: GitHubProjectProtection;
+  private readonly sharedCache: SharedProfileCache | null;
 
   constructor(options: GitHubApiDataSourceOptions = {}) {
     this.now = options.now ?? systemClock;
@@ -87,6 +101,9 @@ export class GitHubApiDataSource implements GitHubDataSource {
     this.onReport = options.onReport;
     this.projectProtection = options.projectProtection
       ?? (isVercelRuntime() ? getGitHubProjectProtection() : new GitHubProjectProtection({ store: null }));
+    this.sharedCache = options.sharedCache === undefined
+      ? (isVercelRuntime() ? createSharedProfileCache() : null)
+      : options.sharedCache;
     this.repositoryTransport = options.repositoryTransport ?? "auto";
     this.client = new GitHubHttpClient({
       token: options.token,
@@ -148,7 +165,7 @@ export class GitHubApiDataSource implements GitHubDataSource {
     const running = this.inflight.get(key);
     if (running) {
       try {
-        const raw = await running;
+        const { raw } = await running;
         finish("coalesced", true);
         return raw;
       } catch (error) {
@@ -159,14 +176,16 @@ export class GitHubApiDataSource implements GitHubDataSource {
 
     const lookup = deferred();
     lookup.promise.catch(() => {}); // most callers never wait for it: a failure must not look unhandled
-    const promise = this.loadProtected(login, stats, lookup, options);
+    const promise = this.loadShared(login, key, stats, lookup, options);
     this.inflight.set(key, promise);
     this.lookups.set(key, lookup.promise);
     try {
-      const raw = await promise;
+      const { raw, outcome } = await promise;
+      finish(outcome, true);
+      if (outcome !== "miss") return raw;
       this.cache.set(key, raw);
-      finish("miss", true);
       await Promise.all([
+        this.sharedCache?.set(key, raw),
         this.projectProtection.observeSnapshot("rest", this.client.getRateLimit("rest"), options.protection),
         this.projectProtection.observeSnapshot("graphql", this.client.getRateLimit("graphql"), options.protection),
         this.projectProtection.observeSuccess(options.protection),
@@ -174,8 +193,6 @@ export class GitHubApiDataSource implements GitHubDataSource {
       return raw;
     } catch (error) {
       if (error instanceof ProfileNotFoundError) this.notFound.set(key, true);
-      if (error instanceof GitHubRateLimitError) await this.projectProtection.observeRateLimit(error, options.protection);
-      else await this.projectProtection.observeProbeFailure(options.protection);
       finish("miss", false);
       throw error;
     } finally {
@@ -209,17 +226,33 @@ export class GitHubApiDataSource implements GitHubDataSource {
     this.onReport?.(report);
   }
 
-  private async loadProtected(
+  /**
+   * Another instance's fresh copy, else GitHub. When the quota refuses the fetch, the last known copy (up to
+   * SHARED_PROFILE_STALE_TTL_MS old, with its own `fetchedAt`) is served instead of an error page.
+   */
+  private async loadShared(
     login: string,
+    key: string,
     stats: RequestStats,
     lookup: Deferred,
     options: GitHubProfileRequestOptions
-  ): Promise<RawGitHubData> {
+  ): Promise<LoadedProfile> {
+    const shared = this.sharedCache ? await this.sharedCache.get(key) : null;
+    if (shared?.state === "fresh") {
+      lookup.resolve();
+      // Only the time it has left: hydrating must not double the 15 minutes.
+      this.cache.set(key, shared.value, shared.expiresAt - this.now().getTime());
+      return { raw: shared.value, outcome: "shared-hit" };
+    }
     try {
       await this.projectProtection.beforeColdWork(login, options.protection);
-      return await this.load(login, stats, lookup);
+      return { raw: await this.load(login, stats, lookup), outcome: "miss" };
     } catch (error) {
-      lookup.reject(error);
+      const fallback = shared && isQuotaDenial(error) ? shared.value : null;
+      if (fallback) lookup.resolve();
+      else lookup.reject(error); // no-op when the user lookup had already succeeded
+      await this.projectProtection.observeFailure(error, options.protection);
+      if (fallback) return { raw: fallback, outcome: "shared-stale" };
       throw error;
     }
   }
@@ -256,9 +289,7 @@ export class GitHubApiDataSource implements GitHubDataSource {
       return assembleRawProfile({ user, repositories, history, fetchedAt });
     } catch (error) {
       controller.abort(); // stop sibling requests that are still queued or in flight
-      const failure = error instanceof GitHubNotFoundError ? new ProfileNotFoundError(login) : error;
-      lookup.reject(failure); // no-op when the user lookup had already succeeded
-      throw failure;
+      throw error instanceof GitHubNotFoundError ? new ProfileNotFoundError(login) : error;
     }
   }
 }

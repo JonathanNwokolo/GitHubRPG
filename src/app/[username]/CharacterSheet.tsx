@@ -7,6 +7,7 @@ import { loadCharacterProduct } from "@/data/loadCharacter";
 import type { GitHubProfileRequestOptions } from "@/data/contracts";
 import { recordInvokedProfile } from "@/data/usage/invokedProfiles";
 import CharacterPageClient from "./CharacterPageClient";
+import { quotaNoticeFor, savedCopyAgeMinutes } from "./quota";
 
 interface CharacterSheetProps {
   username: string;
@@ -31,7 +32,7 @@ function scheduleInvocationCount(username: string): void {
  * page.tsx, so the themed skeleton is on screen while this resolves.
  *
  * Only an unknown profile becomes a 404 here (the normal path is decided earlier, before streaming starts).
- * Anything else (GitHub down, timeout, rate limit, internal error) is rethrown to error.tsx.
+ * A quota denial shows its own notice; anything else (GitHub down, timeout, internal error) is rethrown to error.tsx.
  */
 export default async function CharacterSheet({ username, source, requestOptions, allowEnrichment = true, countInvocation = false }: CharacterSheetProps) {
   try {
@@ -49,12 +50,15 @@ export default async function CharacterSheet({ username, source, requestOptions,
         classExplanation={classExplanation}
         presentation={presentation}
         username={username}
+        savedCopyAgeMinutes={savedCopyAgeMinutes(character.meta)}
       />
     );
   } catch (error) {
     if (error instanceof ProfileNotFoundError || error instanceof InvalidUsernameError) {
       notFound();
     }
+    const notice = quotaNoticeFor(error);
+    if (notice) return notice;
     throw error;
   }
 }

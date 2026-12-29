@@ -229,7 +229,9 @@ export class V2DeliveryService {
     const result = await this.lookup(input);
     if (result.cache === "hit") return result;
     try {
-      await this.projectProtection.beforeColdWork(input.profile.username, input.protection);
+      // Checked first: work refused for lack of a slot must not have been admitted as the circuit's recovery probe.
+      this.assertEnrichmentSlot(input);
+      await this.projectProtection.beforeColdWork(input.profile.username, input.protection, "enrichment");
     } catch (error) {
       if (error instanceof ProjectBudgetDeniedError && result.character) {
         this.emit(input, "v2_cache_served_during_protection", { cache_source: result.state === "stale" ? "stale" : result.source, reason: error.reason });
@@ -237,11 +239,14 @@ export class V2DeliveryService {
       }
       throw error;
     }
+    return { ...result, enrichmentStarted: this.scheduleBackground(input, schedule, true) };
+  }
+
+  private assertEnrichmentSlot(input: V2EnrichmentInput): void {
     if (this.activeEnrichments >= this.maxConcurrentEnrichments && this.slotWaiters.length >= this.maxQueuedEnrichments) {
       this.emit(input, "project_budget_denied", { reason: "enrichment_concurrency", retry_after_seconds: 5 });
       throw new ProjectBudgetDeniedError("enrichment_concurrency", 5);
     }
-    return { ...result, enrichmentStarted: this.scheduleBackground(input, schedule, true) };
   }
 
   private scheduleBackground(input: V2EnrichmentInput, schedule: V2BackgroundScheduler, protectionChecked = false): boolean {
@@ -288,8 +293,7 @@ export class V2DeliveryService {
       await this.projectProtection.observeSuccess(input.protection);
       return { state: stateFor(character), character, cache: "miss", source: "fresh-enrichment", durationMs: Math.round(performance.now() - started) };
     } catch (error) {
-      if (error instanceof GitHubRateLimitError) await this.projectProtection.observeRateLimit(error, input.protection);
-      else await this.projectProtection.observeProbeFailure(input.protection);
+      await this.projectProtection.observeFailure(error, input.protection);
       throw error;
     } finally {
       this.inflight.delete(characterKey);
@@ -302,7 +306,7 @@ export class V2DeliveryService {
     characterKey: string,
     protectionChecked: boolean
   ): Promise<RPGCharacterV2> {
-    if (!protectionChecked) await this.projectProtection.beforeColdWork(input.profile.username, input.protection);
+    if (!protectionChecked) await this.projectProtection.beforeColdWork(input.profile.username, input.protection, "enrichment");
     return this.buildWithinBudget(input, identity, characterKey);
   }
 

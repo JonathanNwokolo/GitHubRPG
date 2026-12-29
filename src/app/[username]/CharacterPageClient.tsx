@@ -36,6 +36,7 @@ import { useLiveCharacterPresentation } from "@/features/character/useLiveCharac
 import { CharacterForgeLoading } from "@/features/character/CharacterForgeLoading";
 import { resolveCharacterRenderMode } from "@/features/character/characterPresentationState";
 import { localizeTitle } from "@/i18n/gameContent";
+import { fill, pluralize } from "@/lib/format";
 
 // The share dialogs are only needed once someone opens them: keep them out of the initial bundle.
 const HeroShareDialog = dynamic(() => import("@/features/share/HeroShareDialog").then((mod) => mod.HeroShareDialog), {
@@ -57,6 +58,8 @@ interface CharacterPageProps {
   classExplanation: ClassExplanation;
   username: string;
   presentation?: CharacterPresentationModel;
+  /** Set only when the sheet is a saved copy, served because the GitHub quota refused an update. */
+  savedCopyAgeMinutes?: number | null;
 }
 
 const DEFAULT_PRESENTATION: CharacterPresentationModel = {
@@ -72,6 +75,7 @@ export default function CharacterPage({
   classExplanation,
   username,
   presentation = DEFAULT_PRESENTATION,
+  savedCopyAgeMinutes = null,
 }: CharacterPageProps) {
   const { language } = useUiStore();
   const t = getTranslation(language);
@@ -139,6 +143,17 @@ export default function CharacterPage({
           onOpenClassExplanation={() => setIsClassExplanationOpen(true)}
           onOpenReadmeModal={SHARE_ACTIONS_ENABLED && calculatedNumbersPublishable ? () => setIsReadmeModalOpen(true) : undefined}
         />
+
+        {savedCopyAgeMinutes !== null && (
+          <div role="status" className="border-l-4 border-amber-500 bg-amber-950/25 px-4 py-4 text-slate-200">
+            <p className="font-pixel text-xs leading-relaxed text-amber-200">{t.character.savedCopyTitle}</p>
+            <p className="mt-2 font-sans text-sm leading-relaxed text-slate-300">
+              {savedCopyAgeMinutes < 60
+                ? fill(t.character.savedCopyDescription, { count: savedCopyAgeMinutes, unit: pluralize(savedCopyAgeMinutes, t.quotaPage.minutes) })
+                : fill(t.character.savedCopyDescription, { count: Math.floor(savedCopyAgeMinutes / 60), unit: pluralize(Math.floor(savedCopyAgeMinutes / 60), t.quotaPage.hours) })}
+            </p>
+          </div>
+        )}
 
         {character.calculationCoverage.status !== "complete" && (
           <div role="status" aria-live="polite" className="border-l-4 border-amber-500 bg-amber-950/25 px-4 py-4 text-slate-200">

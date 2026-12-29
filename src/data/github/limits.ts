@@ -59,6 +59,8 @@ export const MAX_CONTRIBUTION_YEARS = 25;
 export const RECENT_WINDOW_DAYS = 365;
 
 export const CACHE_TTL_MS = 15 * 60 * 1000;
+/** Past the 15 min TTL, a shared base profile is kept this long, and served only while the GitHub quota is denied. */
+export const SHARED_PROFILE_STALE_TTL_MS = 24 * 60 * 60 * 1000;
 export const NOT_FOUND_TTL_MS = 60 * 1000;
 export const CACHE_MAX_ENTRIES = 500;
 

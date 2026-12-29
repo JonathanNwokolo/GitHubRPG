@@ -6,6 +6,7 @@ import { InvalidUsernameError } from "@/data/github/errors";
 import { buildProfileMetadata } from "@/lib/seo";
 import { CharacterLoading } from "./CharacterLoading";
 import CharacterSheet from "./CharacterSheet";
+import { quotaNoticeFor } from "./quota";
 import { headers } from "next/headers";
 import { createGitHubRequestProtectionContext, isInteractiveVisitor, shouldScheduleProfileEnrichment } from "@/data/github/protection";
 import { isVercelRuntime } from "@/data/datasource/config";
@@ -47,6 +48,8 @@ export default async function CharacterPage({ params }: CharacterPageProps) {
     if (error instanceof ProfileNotFoundError || error instanceof InvalidUsernameError) {
       notFound();
     }
+    const notice = quotaNoticeFor(error);
+    if (notice) return notice;
     throw error;
   }
 

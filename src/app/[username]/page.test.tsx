@@ -2,11 +2,12 @@
 import React, { Suspense } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileNotFoundError } from "@/data/contracts";
-import { GitHubRateLimitError, GitHubUnavailableError, InvalidUsernameError } from "@/data/github/errors";
+import { GitHubRateLimitError, GitHubUnavailableError, InvalidUsernameError, ProjectBudgetDeniedError } from "@/data/github/errors";
 import { loadCharacterWithChronicle } from "@/data/loadCharacter";
 import CharacterPage from "./page";
 import CharacterSheet from "./CharacterSheet";
 import { CharacterLoading } from "./CharacterLoading";
+import { QuotaNotice } from "./QuotaNotice";
 
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
@@ -57,7 +58,6 @@ describe("/[username] page: existence is decided before anything streams", () =>
   it("does NOT turn GitHub failures into a 404: they reach the error boundary", async () => {
     const failures = [
       new GitHubUnavailableError("upstream", 503),
-      new GitHubRateLimitError("primary", null, 0),
       new Error("boom"),
     ];
 
@@ -67,6 +67,18 @@ describe("/[username] page: existence is decided before anything streams", () =>
       expect(error).toBe(failure);
       expect((error as Error).message).not.toBe("NEXT_NOT_FOUND");
     }
+  });
+
+  it("a quota denial shows how long to wait instead of the generic error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    source.ensureProfileExists.mockRejectedValueOnce(new ProjectBudgetDeniedError("github_budget", 600));
+    await expect(CharacterPage(params("torvalds"))).resolves.toMatchObject({ type: QuotaNotice, props: { scope: "project", retryAfterSeconds: 600 } });
+
+    source.ensureProfileExists.mockRejectedValueOnce(new ProjectBudgetDeniedError("client_rate", 30));
+    await expect(CharacterPage(params("torvalds"))).resolves.toMatchObject({ props: { scope: "visitor", retryAfterSeconds: 30 } });
+
+    source.ensureProfileExists.mockRejectedValueOnce(new GitHubRateLimitError("primary", null, 0));
+    await expect(CharacterPage(params("torvalds"))).resolves.toMatchObject({ props: { scope: "project", retryAfterSeconds: null } });
   });
 
   it("for an existing profile it returns the themed skeleton as the Suspense fallback of the sheet", async () => {
